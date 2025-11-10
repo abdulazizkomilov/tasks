@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: scraper_db
+    environment:
+      POSTGRES_DB: scraper
+      POSTGRES_USER: scraper_user
+      POSTGRES_PASSWORD: secure_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scraper_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  scraper:
+    build: .
+    container_name: web_scraper
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SCRAPER_DB_URL: "postgresql+asyncpg://scraper_user:secure_password@postgres:5432/scraper"
+      SCRAPER_MAX_CONCURRENT: "20"
+      SCRAPER_TIMEOUT: "15"
+    volumes:
+      - ./logs:/app/logs
+    command: python main.py
+
+volumes:
+  postgres_data:
